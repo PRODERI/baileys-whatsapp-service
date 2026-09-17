@@ -1,0 +1,21 @@
+{
+  "name": "baileys-whatsapp-service",
+  "version": "1.0.0",
+  "description": "Multi-session WhatsApp (Baileys/QR) microservice shared by PRODERI and ACOFICUM's Krayin installations.",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js"
+  },
+  "dependencies": {
+    "@whiskeysockets/baileys": "^6.7.9",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "pino": "^9.3.2",
+    "qrcode": "^1.5.4"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

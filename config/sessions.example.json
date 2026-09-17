@@ -1,0 +1,16 @@
+[
+  {
+    "id": "proderi",
+    "label": "PRODERI",
+    "webhookUrl": "https://proderi.example.com/admin/whatsapp/webhook",
+    "webhookSecret": "change-me-proderi-outbound-secret",
+    "apiKey": "change-me-proderi-inbound-key"
+  },
+  {
+    "id": "acoficum",
+    "label": "ACOFICUM",
+    "webhookUrl": "https://acoficum.example.com/admin/whatsapp/webhook",
+    "webhookSecret": "change-me-acoficum-outbound-secret",
+    "apiKey": "change-me-acoficum-inbound-key"
+  }
+]

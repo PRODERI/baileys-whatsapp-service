@@ -1,0 +1,6 @@
+node_modules/
+sessions/*/
+!sessions/.gitkeep
+config/sessions.json
+.env
+*.log
