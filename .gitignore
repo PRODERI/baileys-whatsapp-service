@@ -4,3 +4,4 @@ sessions/*/
 config/sessions.json
 .env
 *.log
+logs/

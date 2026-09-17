@@ -41,18 +41,39 @@ en una red compartida la API key y los mensajes viajarían en claro. Si Krayin
 corre en otra máquina, poné `HOST=0.0.0.0` **detrás de un terminador TLS**
 (nginx/Caddy), nunca expuesto directo.
 
-**Falta definir la supervisión del proceso.** Hoy se levanta a mano con
-`npm start`: si el proceso muere, la línea de ventas queda muda y nadie se
-entera desde el microservicio (Krayin sí avisa por mail cuando detecta la
-desconexión, pero solo si el microservicio llegó a reportarla). Opciones,
-según cómo se despliegue:
+### Supervisión con PM2
 
-- **PM2** — `pm2 start src/index.js --name baileys` + `pm2 save` + `pm2 startup`.
-- **Servicio de Windows** — vía NSSM, si el server es Windows como el de dev.
-- **systemd** — si termina en un Linux.
+Si el proceso muere, la línea de ventas queda muda. Krayin avisa por mail
+cuando detecta la desconexión, pero **solo si el microservicio llegó a
+reportarla** — si el proceso se cae de golpe no avisa nadie, así que la
+supervisión no es opcional.
 
-Es una decisión de infraestructura, no de código; conviene resolverla antes de
-poner los números reales de los dos equipos en producción.
+El repo trae `ecosystem.config.cjs` listo:
+
+```bash
+mkdir -p logs
+pm2 start ecosystem.config.cjs
+pm2 save        # recuerda los procesos activos
+pm2 startup     # imprime un comando con sudo: ejecutalo para que arranque al bootear
+```
+
+Comandos del día a día:
+
+```bash
+pm2 logs baileys-whatsapp     # ver la salida en vivo
+pm2 restart baileys-whatsapp  # aplicar cambios de config/sessions.json
+pm2 status
+```
+
+> **Es `.cjs`, no `.js`**, porque `package.json` declara `"type": "module"` y
+> PM2 carga este archivo con `require()`. Un `ecosystem.config.js` acá falla.
+
+> **Una sola instancia, en modo fork, y eso no se toca.** Una sesión de
+> WhatsApp es *stateful*: mantiene un socket abierto y es dueña de las
+> credenciales en `sessions/<id>/`. Dos procesos compartiéndolas se pelean por
+> la misma conexión y WhatsApp corta el vínculo — en el peor caso desloguea el
+> número y hay que volver a escanear el QR desde el celular del equipo. El modo
+> cluster haría exactamente eso.
 
 ## Endpoints
 
