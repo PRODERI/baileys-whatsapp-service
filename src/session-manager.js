@@ -290,6 +290,44 @@ export async function startAllSessions(sessionConfigs, logger) {
  * `sent_api`, not `echo`.
  */
 export async function sendMessage(id, to, text) {
+    return deliver(id, to, { text });
+}
+
+/**
+ * Send a file. WhatsApp renders each kind differently and a document is the
+ * only one that keeps the original filename, so anything that isn't an
+ * image/video/audio is sent as a document rather than forced into a preview.
+ */
+export async function sendMedia(id, to, buffer, { fileName, mimeType, caption }) {
+    if (!buffer || !buffer.length) {
+        throw new Error('El archivo llegó vacío');
+    }
+
+    const mimetype = mimeType || 'application/octet-stream';
+
+    let content;
+
+    if (mimetype.startsWith('image/')) {
+        content = { image: buffer, mimetype, caption };
+    } else if (mimetype.startsWith('video/')) {
+        content = { video: buffer, mimetype, caption };
+    } else if (mimetype.startsWith('audio/')) {
+        // `ptt: false` keeps it a regular audio attachment rather than a
+        // voice note, which is what a file picked from the CRM is.
+        content = { audio: buffer, mimetype, ptt: false };
+    } else {
+        content = {
+            document: buffer,
+            mimetype,
+            fileName: fileName || 'archivo',
+            caption,
+        };
+    }
+
+    return deliver(id, to, content);
+}
+
+async function deliver(id, to, content) {
     const state = sessionsState.get(id);
 
     if (!state || state.status !== 'connected') {
@@ -297,7 +335,7 @@ export async function sendMessage(id, to, text) {
     }
 
     const jid = normalizeJid(to);
-    const result = await state.sock.sendMessage(jid, { text });
+    const result = await state.sock.sendMessage(jid, content);
 
     state.sentMessageIds.set(result.key.id, Date.now());
 

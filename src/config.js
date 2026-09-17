@@ -26,6 +26,7 @@ for (const session of sessions) {
 }
 
 export const port = Number(process.env.PORT || 3300);
+export const host = process.env.HOST || '127.0.0.1';
 export const logLevel = process.env.LOG_LEVEL || 'info';
 export const sessionConfigs = sessions;
 
