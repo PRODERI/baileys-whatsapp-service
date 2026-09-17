@@ -24,14 +24,68 @@ function normalizeJid(to) {
     return `${digitsOnly}@s.whatsapp.net`;
 }
 
+/**
+ * The real phone number behind a message, when WhatsApp gives us one.
+ *
+ * Meta now addresses many contacts by LID ("linked identity",
+ * `<id>@lid`) instead of their phone number, so `remoteJid` can carry an
+ * opaque id that is useless as a phone number — and unusable for matching a
+ * contact against the CRM. For those, `key.senderPn` carries the real phone
+ * JID. The mapping is one-way: WhatsApp does not expose a LID -> phone
+ * lookup, so when `senderPn` is absent there is nothing to resolve and the
+ * LID digits are all we have. Replies must always be addressed to
+ * `remoteJid`, never to this.
+ */
+function extractNumber(message, remoteJid) {
+    if (remoteJid.endsWith('@lid') && message.key.senderPn) {
+        return message.key.senderPn.split('@')[0];
+    }
+
+    return remoteJid.split('@')[0];
+}
+
 function extractText(message) {
     return (
         message.message?.conversation ||
         message.message?.extendedTextMessage?.text ||
         message.message?.imageMessage?.caption ||
         message.message?.videoMessage?.caption ||
+        message.message?.documentMessage?.caption ||
         null
     );
+}
+
+/**
+ * Which kind of attachment a message carries, if any.
+ *
+ * Attachments themselves aren't downloaded or forwarded yet — but the kind
+ * has to travel, because until now a message whose only content was media
+ * (a photo with no caption, an audio, a PDF) produced no text and was
+ * dropped outright: no row, no lead, no trace. A customer could open a
+ * conversation with a single photo and the CRM would never know.
+ */
+function extractMediaType(message) {
+    const content = message.message ?? {};
+
+    const kinds = {
+        imageMessage: 'image',
+        videoMessage: 'video',
+        audioMessage: 'audio',
+        documentMessage: 'document',
+        stickerMessage: 'sticker',
+        locationMessage: 'location',
+        liveLocationMessage: 'location',
+        contactMessage: 'contact',
+        contactsArrayMessage: 'contact',
+    };
+
+    for (const [key, kind] of Object.entries(kinds)) {
+        if (content[key]) {
+            return kind;
+        }
+    }
+
+    return null;
 }
 
 function pruneExpiredSentIds(state) {
@@ -73,9 +127,16 @@ async function handleIncomingMessages(state, logger, messages) {
     for (const message of messages) {
         const remoteJid = message.key.remoteJid;
 
-        // Groups and status broadcasts are out of scope — this addon is for
-        // 1:1 sales conversations only.
-        if (!remoteJid || remoteJid.endsWith('@g.us') || remoteJid === 'status@broadcast') {
+        // Groups, channels and broadcast lists are out of scope — this addon
+        // is for 1:1 sales conversations only. Newsletters (@newsletter) are
+        // WhatsApp Channels: without this they turn marketing blasts into
+        // leads, which is exactly what happened with a job-posting channel.
+        if (
+            !remoteJid
+            || remoteJid.endsWith('@g.us')
+            || remoteJid.endsWith('@newsletter')
+            || remoteJid.endsWith('@broadcast')
+        ) {
             continue;
         }
 
@@ -95,9 +156,13 @@ async function handleIncomingMessages(state, logger, messages) {
         }
 
         const text = extractText(message);
+        const mediaType = extractMediaType(message);
 
-        if (text === null) {
-            logger.info({ session: state.config.id, waMessageId: message.key.id }, 'Mensaje con contenido no soportado, se omite');
+        // Only genuine non-messages are dropped now (protocol/system frames,
+        // reactions, poll updates): anything a person actually sent carries
+        // text, media, or both.
+        if (text === null && mediaType === null) {
+            logger.info({ session: state.config.id, waMessageId: message.key.id }, 'Frame sin contenido de usuario, se omite');
             continue;
         }
 
@@ -107,8 +172,9 @@ async function handleIncomingMessages(state, logger, messages) {
             messageType,
             waMessageId: message.key.id,
             remoteJid,
-            number: remoteJid.split('@')[0],
+            number: extractNumber(message, remoteJid),
             text,
+            mediaType,
             timestamp: Number(message.messageTimestamp) || Math.floor(Date.now() / 1000),
         });
     }

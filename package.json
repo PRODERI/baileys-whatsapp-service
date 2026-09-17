@@ -17,5 +17,9 @@
   },
   "engines": {
     "node": ">=20"
+  },
+  "allowScripts": {
+    "@whiskeysockets/baileys@6.7.24": true,
+    "protobufjs@7.6.6": true
   }
 }
