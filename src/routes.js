@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import express from 'express';
 import { findSessionConfig, sessionConfigs } from './config.js';
-import { getSessionSummary, sendMedia, sendMessage, startSession } from './session-manager.js';
+import { getSessionSummary, logoutSession, sendMedia, sendMessage, startSession } from './session-manager.js';
 
 /**
  * Constant-time comparison: `!==` returns as soon as two bytes differ, which
@@ -92,6 +92,24 @@ export function buildRouter(logger) {
             logger.error({ session: req.params.id, err: error }, 'Falló el reconnect manual');
 
             res.status(500).json({ error: 'No se pudo reiniciar la sesión' });
+        }
+    });
+
+    /**
+     * Unlinks the current phone number (real WhatsApp-side logout, not just
+     * a local reconnect) and starts a fresh, empty session — for connecting
+     * a different number without needing the old phone in hand to unlink it
+     * first.
+     */
+    router.post('/sessions/:id/logout', async (req, res) => {
+        try {
+            await logoutSession(req.sessionConfig, logger);
+
+            res.json(getSessionSummary(req.params.id));
+        } catch (error) {
+            logger.error({ session: req.params.id, err: error }, 'Falló el logout manual');
+
+            res.status(500).json({ error: 'No se pudo desconectar la sesión' });
         }
     });
 

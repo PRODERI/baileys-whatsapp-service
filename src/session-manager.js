@@ -1,3 +1,4 @@
+import { promises as fs } from 'node:fs';
 import { makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion } from '@whiskeysockets/baileys';
 import QRCode from 'qrcode';
 import { postWebhook } from './webhook.js';
@@ -281,6 +282,40 @@ export async function startAllSessions(sessionConfigs, logger) {
     for (const config of sessionConfigs) {
         await startSession(config, logger);
     }
+}
+
+/**
+ * Unlinks the device from WhatsApp's side (not just closing the local
+ * socket) and wipes the persisted auth state, then immediately starts a
+ * fresh session so the admin gets a new QR in the same request — for
+ * switching a session to a different phone number without needing physical
+ * access to unlink from the old phone first.
+ */
+export async function logoutSession(config, logger) {
+    const state = sessionsState.get(config.id);
+
+    if (state?.sock) {
+        try {
+            // Sends WhatsApp's own `remove-companion-device` request, so the
+            // device slot is freed immediately instead of left as a ghost
+            // linked device until it eventually expires on its own.
+            await state.sock.logout();
+        } catch (error) {
+            // Fails if the socket is already closed/unreachable (phone
+            // offline, connection already dropped) — the local credentials
+            // still need wiping either way, so this doesn't block cleanup.
+            logger.warn({ session: config.id, err: error }, 'logout() de Baileys falló, se limpia la sesión local igual');
+        }
+    }
+
+    sessionsState.delete(config.id);
+
+    // Wipe the persisted auth state so the next connection can't retry with
+    // now-invalidated credentials — Baileys would otherwise try (and fail)
+    // to resume the old session instead of offering a fresh QR.
+    await fs.rm(`sessions/${config.id}`, { recursive: true, force: true });
+
+    return startSession(config, logger);
 }
 
 /**
