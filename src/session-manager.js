@@ -32,10 +32,11 @@ function normalizeJid(to) {
  * `<id>@lid`) instead of their phone number, so `remoteJid` can carry an
  * opaque id that is useless as a phone number — and unusable for matching a
  * contact against the CRM. For those, `key.senderPn` carries the real phone
- * JID. The mapping is one-way: WhatsApp does not expose a LID -> phone
- * lookup, so when `senderPn` is absent there is nothing to resolve and the
- * LID digits are all we have. Replies must always be addressed to
- * `remoteJid`, never to this.
+ * JID. When it is absent the LID digits are all we have here: Baileys 7 can
+ * also answer `signalRepository.lidMapping.getPNForLID()`, but only for pairs
+ * it already saw on the wire, so it is a best-effort lookup rather than
+ * something to depend on. Replies must always be addressed to `remoteJid`,
+ * never to this.
  */
 function extractNumber(message, remoteJid) {
     if (remoteJid.endsWith('@lid') && message.key.senderPn) {
@@ -174,6 +175,15 @@ async function handleIncomingMessages(state, logger, messages) {
             waMessageId: message.key.id,
             remoteJid,
             number: extractNumber(message, remoteJid),
+            /**
+             * The display name the contact set on their own WhatsApp profile.
+             * Unlike the phone number it survives LID addressing, so for a
+             * `@lid` contact it is usually the only human-readable thing on
+             * offer. Sent as-is for every message: on `fromMe` frames it is
+             * this account's own name, so the consumer decides when to trust
+             * it. Self-declared and changeable — a label, not an identity.
+             */
+            pushName: message.pushName || null,
             text,
             mediaType,
             timestamp: Number(message.messageTimestamp) || Math.floor(Date.now() / 1000),

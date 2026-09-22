@@ -118,11 +118,21 @@ firma antes de procesar (mismo patrón que el webhook de Zadarma).
   "waMessageId": "3EB0...",
   "remoteJid": "5493511234567@s.whatsapp.net",
   "number": "5493511234567",
+  "pushName": "Daniela Restrepo",
   "text": "Hola, quiero información",
+  "mediaType": "image | video | audio | document | sticker | location | contact | null",
   "timestamp": 1758100000
 }
 ```
 
+- `pushName` — el nombre que el contacto puso en **su propio** perfil de
+  WhatsApp, o `null`. Sobrevive al direccionamiento por LID, así que para un
+  contacto `@lid` suele ser lo único legible que hay. Ojo: se manda en todos
+  los mensajes, y en los `fromMe` (`sent_api`/`echo`) el nombre es el de
+  **esta** cuenta, no el del cliente — el consumidor decide cuándo confiarlo.
+  Es auto-declarado y puede cambiar: es una etiqueta, no una identidad.
+- `mediaType` — tipo del adjunto cuando el mensaje trae uno. El archivo
+  todavía no se descarga (ver pendiente de adjuntos entrantes).
 - `received` — mensaje entrante real de un cliente.
 - `sent_api` — enviado desde el CRM vía `POST /sessions/:id/send`.
 - `echo` — enviado desde la app del celular directamente (reflejado por
